@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学籍信息管理 - 列表</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="formModal" class="modal-overlay" aria-hidden="true">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 id="modalTitle">新增学籍</h2>
+                <button type="button" class="modal-close" id="modalClose" aria-label="关闭">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="studentFormModal" class="form">
+                    <input type="hidden" id="modalId" />
+                    <div class="form-row">
+                        <label class="form-label" for="modalStudentNo">学号 <span class="required">*</span></label>
+                        <input type="text" id="modalStudentNo" class="input" required maxlength="20" placeholder="请输入学号" />
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="modalName">姓名 <span class="required">*</span></label>
+                        <input type="text" id="modalName" class="input" required maxlength="50" placeholder="请输入姓名" />
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="modalGender">性别</label>
+                        <select id="modalGender" class="input input-select">
+                            <option value="">请选择</option>
+                            <option value="男">男</option>
+                            <option value="女">女</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="modalBirthDate">出生日期</label>
+                        <input type="date" id="modalBirthDate" class="input" />
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="modalClassName">班级</label>
+                        <input type="text" id="modalClassName" class="input" maxlength="50" placeholder="请输入班级" />
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="modalMajor">专业</label>
+                        <input type="text" id="modalMajor" class="input" maxlength="100" placeholder="请输入专业" />
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="modalEnrollDate">入学日期</label>
+                        <input type="date" id="modalEnrollDate" class="input" />
+                    </div>
+                    <div class="form-row">
+                        <label class="form-label" for="modalStatus">学籍状态 <span class="required">*</span></label>
+                        <select id="modalStatus" class="input input-select" required>
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">保存</button>
+                        <button type="button" class="btn btn-default" id="modalCancel">取消</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <header class="page-header">
+            <h1>学籍信息管理系统</h1>
+            <button type="button" id="btnAdd" class="btn btn-primary">新增学籍</button>
+        </header>
+
+        <section class="toolbar">
+            <div class="search-row">
+                <input type="text" id="keyword" class="input" placeholder="学号或姓名" />
+                <select id="filterStatus" class="input input-select">
+                    <option value="">全部状态</option>
+                </select>
+                <button type="button" id="btnSearch" class="btn btn-primary">查询</button>
+                <button type="button" id="btnReset" class="btn btn-default">重置</button>
+            </div>
+        </section>
+
+        <section class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>学号</th>
+                        <th>姓名</th>
+                        <th>性别</th>
+                        <th>出生日期</th>
+                        <th>班级</th>
+                        <th>专业</th>
+                        <th>入学日期</th>
+                        <th>状态</th>
+                        <th width="140">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr><td colspan="9" class="empty-tip">加载中...</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="pagination" id="pagination"></section>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        (function () {
+            const tableBody = document.getElementById('tableBody');
+            const keywordEl = document.getElementById('keyword');
+            const filterStatusEl = document.getElementById('filterStatus');
+            const btnSearch = document.getElementById('btnSearch');
+            const btnReset = document.getElementById('btnReset');
+            const paginationEl = document.getElementById('pagination');
+
+            let currentPage = 0;
+            const pageSize = 10;
+
+            function renderTable(students) {
+                if (!students || students.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="9" class="empty-tip">暂无数据</td></tr>';
+                    return;
+                }
+                tableBody.innerHTML = students.map(function (s) {
+                    return '<tr>' +
+                        '<td>' + escapeHtml(s.studentNo) + '</td>' +
+                        '<td>' + escapeHtml(s.name) + '</td>' +
+                        '<td>' + escapeHtml(s.gender || '-') + '</td>' +
+                        '<td>' + (s.birthDate || '-') + '</td>' +
+                        '<td>' + escapeHtml(s.className || '-') + '</td>' +
+                        '<td>' + escapeHtml(s.major || '-') + '</td>' +
+                        '<td>' + (s.enrollDate || '-') + '</td>' +
+                        '<td><span class="status-tag status-' + getStatusClass(s.status) + '">' + escapeHtml(s.status || '在读') + '</span></td>' +
+                        '<td>' +
+                        '<a href="javascript:void(0)" class="btn-link btn-edit" data-id="' + s.id + '">编辑</a> ' +
+                        '<a href="javascript:void(0)" class="btn-link btn-link-danger" data-id="' + s.id + '" data-name="' + escapeHtml(s.name) + '">删除</a>' +
+                        '</td></tr>';
+                }).join('');
+            }
+
+            function getStatusClass(status) {
+                var map = { '在读': 'enrolled', '休学': 'suspended', '退学': 'withdrawn', '毕业': 'graduated' };
+                return map[status] || 'enrolled';
+            }
+
+            function renderPagination(totalPages, totalElements) {
+                if (totalPages <= 1) {
+                    paginationEl.innerHTML = totalElements > 0 ? '<span class="pagination-info">共 ' + totalElements + ' 条</span>' : '';
+                    return;
+                }
+                var html = '<span class="pagination-info">共 ' + totalElements + ' 条</span> ';
+                if (currentPage > 0) {
+                    html += '<button type="button" class="btn btn-default btn-page" data-page="' + (currentPage - 1) + '">上一页</button> ';
+                }
+                html += '<span class="page-num">第 ' + (currentPage + 1) + ' / ' + totalPages + ' 页</span> ';
+                if (currentPage < totalPages - 1) {
+                    html += '<button type="button" class="btn btn-default btn-page" data-page="' + (currentPage + 1) + '">下一页</button>';
+                }
+                paginationEl.innerHTML = html;
+            }
+
+            function loadList() {
+                var keyword = keywordEl.value.trim();
+                var status = filterStatusEl.value || '';
+                StudentApi.getList({ keyword: keyword, status: status, page: currentPage, size: pageSize })
+                    .then(function (res) {
+                        if (res.code !== 0) {
+                            tableBody.innerHTML = '<tr><td colspan="9" class="empty-tip error">' + (res.message || '加载失败') + '</td></tr>';
+                            return;
+                        }
+                        var page = res.data;
+                        renderTable(page.content);
+                        renderPagination(page.totalPages, page.totalElements);
+                        bindPageButtons();
+                        bindDeleteLinks();
+                        bindEditLinks();
+                    })
+                    .catch(function () {
+                        tableBody.innerHTML = '<tr><td colspan="9" class="empty-tip error">网络错误，请稍后重试</td></tr>';
+                    });
+            }
+
+            function bindPageButtons() {
+                paginationEl.querySelectorAll('.btn-page').forEach(function (btn) {
+                    btn.onclick = function () {
+                        currentPage = parseInt(btn.getAttribute('data-page'), 10);
+                        loadList();
+                    };
+                });
+            }
+
+            function bindDeleteLinks() {
+                tableBody.querySelectorAll('.btn-link-danger').forEach(function (a) {
+                    a.onclick = function () {
+                        var id = a.getAttribute('data-id');
+                        var name = a.getAttribute('data-name');
+                        if (!confirm('确定要删除学籍「' + name + '」吗？')) return;
+                        StudentApi.delete(id).then(function (res) {
+                            if (res.code === 0) {
+                                loadList();
+                            } else {
+                                alert(res.message || '删除失败');
+                            }
+                        }).catch(function () { alert('网络错误'); });
+                    };
+                });
+            }
+
+            function bindEditLinks() {
+                tableBody.querySelectorAll('.btn-edit').forEach(function (a) {
+                    a.onclick = function () {
+                        openFormModal(true, a.getAttribute('data-id'));
+                    };
+                });
+            }
+
+            var formModal = document.getElementById('formModal');
+            var modalTitle = document.getElementById('modalTitle');
+            var modalClose = document.getElementById('modalClose');
+            var modalCancel = document.getElementById('modalCancel');
+            var studentFormModal = document.getElementById('studentFormModal');
+            var modalStatus = document.getElementById('modalStatus');
+
+            function openFormModal(isEdit, id) {
+                modalTitle.textContent = isEdit ? '编辑学籍' : '新增学籍';
+                document.getElementById('modalId').value = id || '';
+                if (!isEdit) {
+                    document.getElementById('modalStudentNo').value = '';
+                    document.getElementById('modalName').value = '';
+                    document.getElementById('modalGender').value = '';
+                    document.getElementById('modalBirthDate').value = '';
+                    document.getElementById('modalClassName').value = '';
+                    document.getElementById('modalMajor').value = '';
+                    document.getElementById('modalEnrollDate').value = '';
+                    modalStatus.value = '在读';
+                } else {
+                    StudentApi.getById(id).then(function (res) {
+                        if (res.code !== 0 || !res.data) {
+                            alert(res.message || '学籍不存在');
+                            return;
+                        }
+                        var s = res.data;
+                        document.getElementById('modalStudentNo').value = s.studentNo || '';
+                        document.getElementById('modalName').value = s.name || '';
+                        document.getElementById('modalGender').value = s.gender || '';
+                        document.getElementById('modalBirthDate').value = s.birthDate || '';
+                        document.getElementById('modalClassName').value = s.className || '';
+                        document.getElementById('modalMajor').value = s.major || '';
+                        document.getElementById('modalEnrollDate').value = s.enrollDate || '';
+                        modalStatus.value = s.status || '在读';
+                    }).catch(function () { alert('加载失败'); });
+                }
+                formModal.classList.add('modal-open');
+                formModal.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('modal-open-body');
+            }
+
+            function closeFormModal() {
+                formModal.classList.remove('modal-open');
+                formModal.setAttribute('aria-hidden', 'true');
+                document.body.classList.remove('modal-open-body');
+            }
+
+            modalClose.onclick = closeFormModal;
+            modalCancel.onclick = closeFormModal;
+            formModal.onclick = function (e) {
+                if (e.target === formModal) closeFormModal();
+            };
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && formModal.classList.contains('modal-open')) closeFormModal();
+            });
+
+            studentFormModal.onsubmit = function (e) {
+                e.preventDefault();
+                var payload = {
+                    studentNo: document.getElementById('modalStudentNo').value.trim(),
+                    name: document.getElementById('modalName').value.trim(),
+                    gender: document.getElementById('modalGender').value || null,
+                    birthDate: document.getElementById('modalBirthDate').value || null,
+                    className: document.getElementById('modalClassName').value.trim() || null,
+                    major: document.getElementById('modalMajor').value.trim() || null,
+                    enrollDate: document.getElementById('modalEnrollDate').value || null,
+                    status: modalStatus.value || '在读'
+                };
+                if (!payload.studentNo || !payload.name) {
+                    alert('学号和姓名为必填项');
+                    return;
+                }
+                var editId = document.getElementById('modalId').value;
+                var promise = editId ? StudentApi.update(editId, payload) : StudentApi.create(payload);
+                promise.then(function (res) {
+                    if (res.code === 0) {
+                        closeFormModal();
+                        loadList();
+                    } else {
+                        alert(res.message || '保存失败');
+                    }
+                }).catch(function () { alert('网络错误'); });
+            };
+
+            document.getElementById('btnAdd').onclick = function () {
+                openFormModal(false);
+            };
+
+            function loadStatusOptions() {
+                StudentApi.getStatusOptions().then(function (res) {
+                    if (res.code === 0 && res.data && res.data.length) {
+                        var opts = res.data.map(function (opt) { return '<option value="' + escapeHtml(opt) + '">' + escapeHtml(opt) + '</option>'; }).join('');
+                        filterStatusEl.innerHTML = '<option value="">全部状态</option>' + opts;
+                        modalStatus.innerHTML = '<option value="">请选择</option>' + opts;
+                    }
+                });
+            }
+
+            btnSearch.onclick = function () { currentPage = 0; loadList(); };
+            btnReset.onclick = function () {
+                keywordEl.value = '';
+                filterStatusEl.value = '';
+                currentPage = 0;
+                loadList();
+            };
+            keywordEl.onkeypress = function (e) { if (e.key === 'Enter') { currentPage = 0; loadList(); } };
+
+            loadStatusOptions();
+            loadList();
+        })();
+    </script>
+</body>
+</html>
